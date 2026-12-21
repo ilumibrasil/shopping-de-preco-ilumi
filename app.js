@@ -134,9 +134,9 @@ function shell() {
   const t = $('#tabs'); t.replaceChildren();
   if (S.entrou) abas().forEach(([k, n]) => { const b = mk('button', '', n); b.type = 'button'; b.setAttribute('aria-current', String(S.aba === k)); b.onclick = () => { S.aba = k; S.de = ''; marca(); render(); }; t.append(b); });
   const w = $('#who'); w.replaceChildren();
-  if (S.me) { const i = mk('img'); i.src = S.me.avatarUrl; i.alt = ''; w.append(i, mk('span', 'nm', S.me.name || 'Você')); }
+  if (S.me) { const i = mk('img'); if (S.me.avatarUrl) i.src = S.me.avatarUrl; i.alt = ''; w.append(i, mk('span', 'nm', S.me.name || 'Você')); }
   if (!S.entrou) { w.replaceChildren(); return; }
-  w.append(mk('span', 'role', S.role === 'gestao' ? 'Gestão' : S.role === 'vendedor' ? 'Vendedor' : 'Leitura'));
+  w.append(mk('span', 'role', S.teste ? 'Teste' : S.role === 'gestao' ? 'Gestão' : S.role === 'vendedor' ? 'Vendedor' : 'Leitura'));
   const rb = mk('button', 'sair', S.verRec ? 'Fechar ajuda' : 'O que funciona?'); rb.type = 'button'; rb.onclick = () => { S.verRec = !S.verRec; render(); window.scrollTo({top: 0}); }; w.append(rb); 
 }
 let pendente = false;
@@ -144,10 +144,11 @@ function suave() { const a = document.activeElement; if (a && /INPUT|SELECT|TEXT
 document.addEventListener('focusout', () => setTimeout(() => { if (pendente && !(document.activeElement && /INPUT|SELECT/.test(document.activeElement.tagName))) { pendente = false; render(); } }, 50));
 function render() {
   pendente = false; shell(); const app = $('#app'); app.replaceChildren();
+  if (S.teste) { const b = mk('section', 'card aviso'); b.append(mk('b', '', 'Modo teste'), mk('p', '', 'Você está usando o sistema sem conta do claude.ai. Tudo funciona, mas as visitas ficam salvas só neste navegador e não chegam ao Gabriel nem à diretoria. A leitura automática das fotos pelo Claude não funciona aqui: digite os preços à mão.')); app.append(b); }
   if (S.verRec) app.append(painelRecursos());
   if (!S.entrou) return entrada(app);
   if (false && S.role === 'vendedor' && !S.acesso2) return gate(app, S.acesso2 === null ? 'Seu acesso ainda não foi liberado' : 'Verificando seu acesso…', S.acesso2 === null ? 'Avise o Gabriel que você entrou como “' + (S.me?.name || '') + '”. Assim que ele vincular seu usuário, o sistema libera aqui sozinho.' : '');
-  if (S.role === 'vendedor' && S.acesso2.ativo === false) return gate(app, 'Seu acesso está desativado', 'Fale com o Gabriel para reativar.');
+  if (S.role === 'vendedor' && S.acesso2?.ativo === false) return gate(app, 'Seu acesso está desativado', 'Fale com o Gabriel para reativar.');
   if (S.role === 'leitura') { gate(app, S.me?.id ? 'Seu acesso é só de leitura' : 'Sua conta ainda não foi convidada', S.me?.id ? 'Peça ao Gabriel acesso de Colaborador para enviar visitas ou de Editor para ver o painel completo.' : 'Funciona com conta gratuita, mas o Gabriel precisa adicionar o seu e-mail do claude.ai no botão Compartilhar. Depois disso, recarregue esta página.'); app.append(painelRecursos()); return; }
   if (S.aba === 'nova') return novaVisita(app);
   if (S.aba === 'clientes') return clientes(app);
@@ -563,13 +564,29 @@ async function enviar(btn) {
 }
 
 // ---------- carregamento ----------
+// ---------- modo teste: sem conta e fora do claude.ai, os dados ficam só neste navegador ----------
+function dbLocal() {
+  const K = 'ilumi-teste-db', ouv = new Set();
+  const ler = () => { try { return JSON.parse(localStorage.getItem(K) || '{}'); } catch (_) { return {}; } };
+  const grava = (m) => { try { localStorage.setItem(K, JSON.stringify(m)); } catch (_) { toast('O navegador não deixou salvar (modo anônimo?). Os dados somem ao fechar.'); } MEM = m; ouv.forEach((f) => f()); };
+  let MEM = ler();
+  const snap = (p) => ({exists: p in MEM, id: p.split('/').pop(), data: () => MEM[p]});
+  const doc = (p) => ({get: async () => snap(p), set: async (d) => { grava({...MEM, [p]: JSON.parse(JSON.stringify(d))}); }, update: async (d) => { if (!(p in MEM)) throw {code: 'not_found'}; grava({...MEM, [p]: {...MEM[p], ...d}}); }, delete: async () => { const m = {...MEM}; delete m[p]; grava(m); },
+    onSnapshot: (cb) => { const f = () => cb(snap(p)); ouv.add(f); setTimeout(f, 0); return () => ouv.delete(f); }});
+  const col = (c) => ({doc: (k) => doc(c + '/' + k), onSnapshot: (cb) => { const f = () => cb({docs: Object.keys(MEM).filter((p) => p.startsWith(c + '/') && !p.slice(c.length + 1).includes('/')).map(snap)}); ouv.add(f); setTimeout(f, 0); return () => ouv.delete(f); }});
+  return {doc, collection: col};
+}
+
 async function iniciar() {
   try { S.draft = JSON.parse(localStorage.getItem(RASC) || 'null'); } catch (_) {} if (!S.draft?.vid) S.draft = novoRascunho();
   fetch('estados.json').then((r) => r.json()).then((j) => { estados = j; if (S.aba === 'visao') render(); }).catch(() => {});
   fetch('fotos.json').then((r) => { if (!r.ok) throw r.status; return r.json(); }).then((j) => { FOTOS = j || {}; if (S.role !== 'carregando') render(); }).catch(() => { AVISOS.push(['Fotos do catálogo', 'A lista de fotos dos produtos ILUMI não carregou (rede ou página aberta fora do claude.ai). Os números continuam certos; só as fotos ficam de fora.']); });
   const use = (n) => window.claude?.use ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
   [user, db, sample, assets, downloads] = await Promise.all(['user', 'db', 'sample', 'assets', 'downloads'].map(use));
-  if (!user || !db) { S.role = 'leitura'; const app = $('#app'); app.replaceChildren();
+  if (!user || !db) { S.teste = true; db = dbLocal(); S.me = {id: 'teste', name: 'Modo teste'}; S.role = 'vendedor'; S.entrou = true; S.aba = 'nova'; render();
+    db.collection('envios/teste/visitas').onSnapshot((vs) => { S.visitas = vs.docs.map((x) => ({id: x.id, ...x.data()})); if (S.aba !== 'nova') render(); }); return;
+  }
+  if (false) { S.role = 'leitura'; const app = $('#app'); app.replaceChildren();
     const fora = !window.claude?.use; gate(app, fora ? 'Abra pelo link do claude.ai' : 'Entre no claude.ai para usar o sistema', fora ? 'Esta página foi aberta fora do claude.ai (arquivo baixado ou link copiado). Os dados, as fotos e o login ficam no claude.ai.' : 'Você precisa estar logado no claude.ai, em qualquer plano, inclusive o gratuito. Faça login e abra o link de novo.'); app.append(painelRecursos()); return; }
   S.me = await user.me(); const w = await user.can('data.write');
   S.entrou = true; // login e senha desligados por enquanto (pedido do Gabriel, 2026-12-11); entrada() e sair() continuam no código

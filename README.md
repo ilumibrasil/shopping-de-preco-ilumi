@@ -21,6 +21,6 @@ O sistema usa recursos que só existem dentro do claude.ai:
 - leitura das fotos pelo Claude;
 - envio de fotos.
 
-Se você abrir o `index.html` fora do claude.ai (pelo GitHub Pages ou baixado no computador), a página carrega, mas avisa "Abra pelo link do claude.ai". Nesse caso ela não mostra dados nem as fotos dos produtos.
+Fora do claude.ai (GitHub Pages ou arquivo no computador), o sistema abre em **modo teste**, sem login. Dá para preencher e enviar visitas, mas elas ficam salvas só naquele navegador. Nesse modo não aparecem a base histórica nem as fotos dos produtos, e a leitura automática das fotos não funciona, então os preços são digitados à mão.
 
 Para atualizar o sistema, publique estes arquivos no artefato do claude.ai.
