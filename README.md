@@ -24,3 +24,8 @@ O sistema usa recursos que só existem dentro do claude.ai:
 Fora do claude.ai (GitHub Pages ou arquivo no computador), o sistema abre em **modo teste**, sem login. Dá para preencher e enviar visitas, mas elas ficam salvas só naquele navegador. Nesse modo não aparecem a base histórica nem as fotos dos produtos, e a leitura automática das fotos não funciona, então os preços são digitados à mão.
 
 Para atualizar o sistema, publique estes arquivos no artefato do claude.ai.
+
+
+## Painel v2 (índice de preços)
+
+`dashboard-v2/` lê os mesmos dados de `dashboard/dados.json`. Índice ILUMI (100 = mesmo preço do concorrente), só mapa oficial por padrão, cada loja vale 1, filtros cruzados com contagem. Páginas: Resumo, Matriz de concorrência, Escada de preço, Clientes, Detalhe.
