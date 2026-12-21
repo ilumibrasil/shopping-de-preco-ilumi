@@ -71,7 +71,7 @@ function semFoto(msg, i) {
 }
 
 // ---------- estado ----------
-const S = {role: 'carregando', me: null, nomes: {}, base: {comp: [], lojas: []}, visitas: [], aba: '', f: {linhas: [], canais: [], sits: [], mapa: false, regiao: '', uf: '', cidade: '', cliente: ''}, sel: '', ver: 'media', cadastro: [], equipe: [], acesso2: undefined, edit: null, draft: null, fotos: []};
+const S = {role: 'carregando', me: null, nomes: {}, base: {comp: [], lojas: []}, visitas: [], aba: '', f: {linhas: [], canais: [], sits: [], mapa: false, regiao: '', uf: '', cidade: '', cliente: '', de: '', ate: ''}, sel: '', ver: 'media', cadastro: [], equipe: [], acesso2: undefined, edit: null, draft: null, fotos: []};
 let db = null, user = null, sample = null, assets = null, downloads = null;
 const AVISOS = [];
 // o que esta conta consegue usar, e por quê
@@ -104,7 +104,7 @@ function todosClientes() {
 }
 function filtrar(rows, semGeo) {
   const f = S.f;
-  return rows.filter((r) => (!f.linhas.length || f.linhas.includes(r.linha)) && (!f.canais.length || f.canais.includes(r.canal)) && (!f.sits.length || f.sits.includes(r.situacao)) && (!f.mapa || r.no_mapa) && (!f.cliente || r.loja_ilumi === f.cliente) &&
+  return rows.filter((r) => (!f.linhas.length || f.linhas.includes(r.linha)) && (!f.canais.length || f.canais.includes(r.canal)) && (!f.sits.length || f.sits.includes(r.situacao)) && (!f.mapa || r.no_mapa) && (!f.cliente || r.loja_ilumi === f.cliente) && (!f.de || String(r.data || '').slice(0, 10) >= f.de) && (!f.ate || String(r.data || '').slice(0, 10) <= f.ate) &&
     (semGeo || ((!f.regiao || r.regiao === f.regiao) && (!f.uf || r.uf === f.uf) && (!f.cidade || r.cidade === f.cidade))));
 }
 const ORD = (a, b) => b.dif_pct - a.dif_pct || String(a.id).localeCompare(String(b.id));
@@ -277,7 +277,7 @@ const cols = (hr, defs) => defs.forEach(([x, tip]) => { const th = mk('th', '', 
 
 function filtros() {
   const box = mk('section', 'card fbar'); const top = mk('div'); top.style.cssText = 'display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center';
-  const n = S.f.linhas.length + S.f.canais.length + S.f.sits.length + (S.f.mapa ? 1 : 0) + (S.f.regiao ? 1 : 0) + (S.f.cliente ? 1 : 0);
+  const n = S.f.linhas.length + S.f.canais.length + S.f.sits.length + (S.f.mapa ? 1 : 0) + (S.f.de || S.f.ate ? 1 : 0) + (S.f.regiao ? 1 : 0) + (S.f.cliente ? 1 : 0);
   const tt = mk('b', '', 'Filtros' + (n ? ' · ' + n + ' ativo' + (n > 1 ? 's' : '') : '')); tt.style.fontSize = '14px';
   const cr = mk('nav', 'crumb'); const st = [['Brasil', {}], S.f.regiao && [S.f.regiao, {regiao: S.f.regiao}], S.f.uf && [S.f.uf, {regiao: S.f.regiao, uf: S.f.uf}], S.f.cidade && [S.f.cidade, {regiao: S.f.regiao, uf: S.f.uf, cidade: S.f.cidade}], S.f.cliente && [S.f.cliente, {...geoAtual(), cliente: S.f.cliente}]].filter(Boolean);
   st.forEach(([t, o], i) => { if (i) cr.append(mk('span', 'note', '›')); const b = mk('button', '', t); b.type = 'button'; b.setAttribute('aria-current', String(i === st.length - 1)); b.onclick = () => go(o); cr.append(b); });
@@ -287,8 +287,13 @@ function filtros() {
     vals.forEach((v) => { const b = mk('button', 'chip', lab ? lab(v) : v); b.type = 'button'; b.style.setProperty('--c', cor(v)); b.setAttribute('aria-pressed', String(S.f[k].includes(v))); b.onclick = () => { S.f[k] = S.f[k].includes(v) ? S.f[k].filter((x) => x !== v) : [...S.f[k], v]; S.sel = ''; render(); }; c.append(b); }); d.append(c); return d; };
   g.append(grupo('Linhas ILUMI', 'linhas', LINHAS, (v) => LC[v]), grupo('Tipo de cliente', 'canais', CANAIS, (v) => CANAL_COR[v]), grupo('Situação', 'sits', Object.keys(COR), (v) => COR[v], (v) => v.replace('ILUMI ', '').replace(/^m/, 'M')));
   const m = mk('div', 'fg'); m.append(mk('span', '', 'Concorrentes')); const mc = mk('div', 'chips'); const mb = mk('button', 'chip', 'Só os do mapa oficial'); mb.type = 'button'; mb.style.setProperty('--c', 'var(--gd)'); mb.setAttribute('aria-pressed', String(S.f.mapa)); mb.onclick = () => { S.f.mapa = !S.f.mapa; render(); };
-  const lb = mk('button', 'chip', 'Limpar filtros'); lb.type = 'button'; lb.style.setProperty('--c', 'var(--mute)'); lb.onclick = () => { S.f = {linhas: [], canais: [], sits: [], mapa: false, regiao: '', uf: '', cidade: '', cliente: ''}; render(); };
+  const lb = mk('button', 'chip', 'Limpar filtros'); lb.type = 'button'; lb.style.setProperty('--c', 'var(--mute)'); lb.onclick = () => { S.f = {linhas: [], canais: [], sits: [], mapa: false, regiao: '', uf: '', cidade: '', cliente: '', de: '', ate: ''}; render(); };
   mc.append(mb, lb); m.append(mc); g.append(m);
+  const dt = mk('div', 'fg'); dt.append(mk('span', '', 'Data da visita')); const dr = mk('div', 'datas');
+  const campo = (rot, k) => { const l = mk('label', '', rot); const i = mk('input'); i.type = 'date'; i.value = S.f[k] || ''; i.onchange = () => { S.f[k] = i.value; S.sel = ''; render(); }; l.append(i); return l; };
+  const atalho = (t, dias) => { const b = mk('button', 'chip', t); b.type = 'button'; b.style.setProperty('--c', 'var(--g)'); const de = dias ? new Date(Date.now() - dias * 864e5).toISOString().slice(0, 10) : ''; b.setAttribute('aria-pressed', String(dias ? S.f.de === de && !S.f.ate : !S.f.de && !S.f.ate)); b.onclick = () => { S.f.de = de; S.f.ate = ''; S.sel = ''; render(); }; return b; };
+  dr.append(campo('De', 'de'), campo('Até', 'ate')); const da = mk('div', 'chips'); da.append(atalho('Últimos 30 dias', 30), atalho('Últimos 90 dias', 90), atalho('Todo o período', 0));
+  dt.append(dr, da); g.append(dt);
   box.append(top, dica, g); return box;
 }
 const geoAtual = () => ({regiao: S.f.regiao, uf: S.f.uf, cidade: S.f.cidade});
