@@ -1,0 +1,21 @@
+{
+  "titulo": "Sistema de Preços ILUMI",
+  "arquivos": ["index.html", "app.js", "estados.json", "fotos.json"],
+  "capabilities": {
+    "assets": {"upload": "interact"},
+    "db": {"rules": [
+      {"path": "", "read": "view", "write": "admin"},
+      {"path": "base", "read": "admin", "write": "admin"},
+      {"path": "envios", "read": "admin", "write": "admin"},
+      {"path": "envios/{self}", "read": "interact", "write": "interact"},
+      {"path": "data/users", "read": "admin", "write": "admin"},
+      {"path": "data/users/{self}", "read": "interact", "write": "interact"},
+      {"path": "cadastro", "read": "admin", "write": "admin"},
+      {"path": "acessos", "read": "admin", "write": "admin"},
+      {"path": "acessos/{self}", "read": "interact", "write": "admin"}
+    ]},
+    "downloads": {},
+    "sample": {"images": true},
+    "user": {"scopes": ["profile"]}
+  }
+}
